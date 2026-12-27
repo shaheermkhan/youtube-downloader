@@ -6,4 +6,5 @@ import { downloadApiPlugin } from './server/download.js'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(), downloadApiPlugin()],
+  base: '/youtube-downloader/',
 })

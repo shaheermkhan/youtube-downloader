@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 
 const playlistPageSize = 40
+const apiBaseUrl = (
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.DEV ? '' : 'https://youtube-downloader-api.onrender.com')
+).replace(/\/+$/, '')
+
+function apiUrl(path) {
+  return `${apiBaseUrl}${path}`
+}
 
 function Icon({ name, size = 20 }) {
   const paths = {
@@ -102,6 +110,15 @@ function createDownloadFilename(title, fallback, extension) {
   return `${safeTitle}.${extension}`
 }
 
+async function getApiErrorMessage(response, fallback) {
+  const responseBody = await response.text()
+  const contentType = response.headers.get('content-type') || ''
+  if (contentType.includes('text/html') || /^\s*<(?:!doctype html|html)\b/i.test(responseBody)) {
+    return `The API returned an HTML error page (HTTP ${response.status}). Check VITE_API_BASE_URL and the backend service status.`
+  }
+  return responseBody || `${fallback} (${response.status}).`
+}
+
 function App() {
   const [theme, setTheme] = useState(() => {
     const savedTheme = window.localStorage.getItem('youtube-downloader-theme')
@@ -144,13 +161,13 @@ function App() {
       setSearchResults([])
       setIsSearching(true)
       try {
-        const response = await fetch('/api/search', {
+        const response = await fetch(apiUrl('/api/search'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ query: submittedUrl }),
         })
         if (!response.ok) {
-          throw new Error((await response.text()) || `YouTube search failed (${response.status}).`)
+          throw new Error(await getApiErrorMessage(response, 'YouTube search failed'))
         }
 
         const resultData = await response.json()
@@ -185,7 +202,7 @@ function App() {
     })
 
     try {
-      const response = await fetch('/api/info', {
+      const response = await fetch(apiUrl('/api/info'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -194,7 +211,7 @@ function App() {
         }),
       })
       if (!response.ok) {
-        throw new Error((await response.text()) || `Title lookup failed (${response.status}).`)
+        throw new Error(await getApiErrorMessage(response, 'Title lookup failed'))
       }
 
       const metadata = await response.json()
@@ -267,13 +284,13 @@ function App() {
     setVideo((current) => current ? { ...current, loadingMoreItems: true } : current)
 
     try {
-      const response = await fetch('/api/info', {
+      const response = await fetch(apiUrl('/api/info'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: url.trim(), start, limit: playlistPageSize }),
       })
       if (!response.ok) {
-        throw new Error((await response.text()) || `Playlist lookup failed (${response.status}).`)
+        throw new Error(await getApiErrorMessage(response, 'Playlist lookup failed'))
       }
 
       const metadata = await response.json()
@@ -308,7 +325,7 @@ function App() {
     setDownloadProgress({ percent: null, message: 'Starting download…' })
 
     try {
-      const response = await fetch('/api/download', {
+      const response = await fetch(apiUrl('/api/download'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -322,8 +339,7 @@ function App() {
       })
 
       if (!response.ok) {
-        const message = await response.text()
-        throw new Error(message || `Download failed (${response.status}).`)
+        throw new Error(await getApiErrorMessage(response, 'Download failed'))
       }
 
       const { jobId } = await response.json()
@@ -335,9 +351,9 @@ function App() {
       let job
       do {
         await new Promise((resolve) => window.setTimeout(resolve, 500))
-        const progressResponse = await fetch(`/api/download/${encodeURIComponent(jobId)}/progress`)
+        const progressResponse = await fetch(apiUrl(`/api/download/${encodeURIComponent(jobId)}/progress`))
         if (!progressResponse.ok) {
-          throw new Error((await progressResponse.text()) || `Progress check failed (${progressResponse.status}).`)
+          throw new Error(await getApiErrorMessage(progressResponse, 'Progress check failed'))
         }
         job = await progressResponse.json()
         setDownloadProgress({
@@ -347,9 +363,9 @@ function App() {
         if (job.status === 'failed') throw new Error(job.error || 'The download failed.')
       } while (job.status !== 'ready')
 
-      const fileResponse = await fetch(`/api/download/${encodeURIComponent(jobId)}/file`)
+      const fileResponse = await fetch(apiUrl(`/api/download/${encodeURIComponent(jobId)}/file`))
       if (!fileResponse.ok) {
-        throw new Error((await fileResponse.text()) || `Download failed (${fileResponse.status}).`)
+        throw new Error(await getApiErrorMessage(fileResponse, 'Download failed'))
       }
 
       const reader = fileResponse.body.getReader()
@@ -407,9 +423,9 @@ function App() {
     setIsDownloadingThumbnail(true)
 
     try {
-      const response = await fetch(`/api/thumbnail/${encodeURIComponent(video.videoId)}`)
+      const response = await fetch(apiUrl(`/api/thumbnail/${encodeURIComponent(video.videoId)}`))
       if (!response.ok) {
-        throw new Error((await response.text()) || `Thumbnail download failed (${response.status}).`)
+        throw new Error(await getApiErrorMessage(response, 'Thumbnail download failed'))
       }
 
       const blob = await response.blob()

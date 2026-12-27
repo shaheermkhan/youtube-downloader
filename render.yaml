@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: youtube-downloader-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm run start:api
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ALLOWED_ORIGINS
+        value: https://shaheermkhan.github.io

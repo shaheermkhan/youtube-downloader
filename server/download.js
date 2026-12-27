@@ -22,6 +22,7 @@ const maxBodySize = 16 * 1024
 const metadataTimeout = 60_000
 const processTimeout = 4 * 60 * 60 * 1000
 const jobLifetime = 30 * 60 * 1000
+const maxConcurrentDownloads = 2
 const ytDlpPath = youtubeDl.constants.YOUTUBE_DL_PATH
 const jobs = new Map()
 
@@ -354,6 +355,9 @@ async function createDownloadJob(request, response) {
   if (body.format === 'mp3' && !Object.hasOwn(audioQualities, body.audioQuality)) {
     throw new DownloadError('Choose a supported MP3 bitrate.', 400)
   }
+  if ([...jobs.values()].filter((job) => job.status === 'downloading').length >= maxConcurrentDownloads) {
+    throw new DownloadError('The download service is busy. Try again in a few minutes.', 429)
+  }
 
   let clip = null
   if (body.clip !== undefined) {
@@ -535,9 +539,50 @@ async function searchYoutubeVideos(request, response) {
   sendJson(response, 200, { results })
 }
 
-export function downloadApiPlugin() {
+export function createDownloadApiMiddleware({ allowedOrigins = [] } = {}) {
+  const allowedOriginSet = new Set(allowedOrigins)
   const middleware = async (request, response, next) => {
     const pathname = new URL(request.url, 'http://localhost').pathname
+    const isApiRequest = pathname.startsWith('/api/')
+    const origin = request.headers.origin
+
+    if (isApiRequest && allowedOriginSet.size > 0) {
+      if (
+        (origin && !allowedOriginSet.has(origin)) ||
+        (!origin && pathname !== '/api/health')
+      ) {
+        sendError(response, 403, 'This API origin is not allowed.')
+        return
+      }
+      if (origin) {
+        response.setHeader('Access-Control-Allow-Origin', origin)
+        response.setHeader('Vary', 'Origin')
+      }
+    }
+
+    if (request.method === 'OPTIONS' && isApiRequest) {
+      response.writeHead(204, {
+        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+        'Access-Control-Max-Age': '600',
+        ...(origin && allowedOriginSet.has(origin) ? {
+          'Access-Control-Allow-Origin': origin,
+          Vary: 'Origin',
+        } : {}),
+      })
+      response.end()
+      return
+    }
+
+    if (pathname === '/api/health') {
+      if (request.method !== 'GET') {
+        response.setHeader('Allow', 'GET')
+        sendError(response, 405, 'Use GET to check API health.')
+        return
+      }
+      sendJson(response, 200, { status: 'ok' })
+      return
+    }
 
     const thumbnailMatch = pathname.match(/^\/api\/thumbnail\/([\w-]{11})$/)
     if (thumbnailMatch) {
@@ -656,6 +701,11 @@ export function downloadApiPlugin() {
     next()
   }
 
+  return middleware
+}
+
+export function downloadApiPlugin() {
+  const middleware = createDownloadApiMiddleware()
   return {
     name: 'youtube-downloader-local-api',
     configureServer(server) {
