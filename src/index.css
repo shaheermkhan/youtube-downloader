@@ -1,0 +1,102 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import 'tailwindcss';
+
+:root {
+  color-scheme: dark;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --bg: #111317;
+  --panel: #191c22;
+  --panel-raised: #20242c;
+  --field: #12151b;
+  --text: #f2f3f5;
+  --muted: #a0a5af;
+  --subtle: #777f8b;
+  --line: #30343d;
+  --line-strong: #414651;
+  --accent: #ed1558;
+  --accent-hover: #d20f4e;
+  --accent-soft: rgba(237, 21, 88, .12);
+  --good: #59c28c;
+  --good-soft: rgba(89, 194, 140, .12);
+  --shadow: 0 20px 60px rgba(0, 0, 0, .22);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f6f6f7;
+  --panel: #fff;
+  --panel-raised: #f7f7f8;
+  --field: #fff;
+  --text: #343943;
+  --muted: #69707b;
+  --subtle: #898f98;
+  --line: #e2e3e6;
+  --line-strong: #d2d4d8;
+  --accent: #ed1558;
+  --accent-hover: #d20f4e;
+  --accent-soft: rgba(237, 21, 88, .08);
+  --good: #238953;
+  --good-soft: rgba(35, 137, 83, .09);
+  --shadow: 0 16px 45px rgba(34, 37, 44, .08);
+}
+
+@theme inline {
+  --color-page: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-raised: var(--panel-raised);
+  --color-field: var(--field);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --font-sans: 'DM Sans', sans-serif;
+  --font-heading: 'Manrope', sans-serif;
+  --shadow-panel: var(--shadow);
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    min-width: 320px;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply m-0 min-h-screen bg-page font-sans text-text antialiased;
+    transition: background-color .2s ease, color .2s ease;
+  }
+
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+
+  button,
+  a,
+  select {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    @apply outline-2 outline-accent outline-offset-2;
+  }
+}
+
+::selection {
+  color: #fff;
+  background: #c8114b;
+}
